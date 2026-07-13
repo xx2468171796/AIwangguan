@@ -1,0 +1,11 @@
+# build / run artifacts
+*.log
+out.log
+
+# OS junk
+Thumbs.db
+.DS_Store
+
+# editor/build temp
+*~
+*.exe~
