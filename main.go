@@ -276,10 +276,13 @@ func applyCodex(baseURL, token string) error {
 	backupOnce(codexPath())
 	text := readCodexText()
 	text = removeCodexRelay(text) // clean any previous version first
+	// Codex expects the catalog tier name "fast" here and maps it to the
+	// Responses API value "priority" when sending a request.
+	text = regexp.MustCompile(`(?m)^[ \t]*service_tier[ \t]*=.*\r?\n?`).ReplaceAllString(text, "")
 
 	// 1) ensure a top-level model_provider selection at the very top
 	//    (TOML requires top-level keys before the first table header)
-	sel := "model_provider = \"" + codexProviderName + "\"\n"
+	sel := "model_provider = \"" + codexProviderName + "\"\nservice_tier = \"fast\"\n"
 	text = sel + text
 
 	// 2) append our provider table at the end
@@ -612,7 +615,7 @@ func banner(s *service) {
 	}
 	fmt.Print("\n")
 	fmt.Println("==================================================")
-	fmt.Println("        AI 网关切换器  v1.1.0  (Claude Code / Codex)")
+	fmt.Println("        AI 网关切换器  v1.1.1  (Claude Code / Codex)")
 	fmt.Println("==================================================")
 	fmt.Printf("  Service : %s\n", state)
 	fmt.Printf("  Address : %s\n", s.url())

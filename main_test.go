@@ -77,6 +77,7 @@ func TestCodexTOML_SurgicalEdit(t *testing.T) {
 	s := string(b)
 	for _, must := range []string{
 		"model_provider = \"sub2api\"",
+		"service_tier = \"fast\"",
 		"[model_providers.sub2api]",
 		"base_url = \"https://relay.test/v1\"",
 		"wire_api = \"responses\"",
@@ -112,6 +113,9 @@ func TestCodexTOML_SurgicalEdit(t *testing.T) {
 	}
 	if strings.Count(s, "model_provider = \"sub2api\"") != 1 {
 		t.Errorf("duplicate model_provider line:\n%s", s)
+	}
+	if strings.Count(s, "service_tier = \"fast\"") != 1 {
+		t.Errorf("duplicate or missing fast service tier:\n%s", s)
 	}
 	if !strings.Contains(s, "base_url = \"https://relay2.test/v1\"") {
 		t.Errorf("re-apply did not update base_url:\n%s", s)

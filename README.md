@@ -1,4 +1,4 @@
-# AI 网关切换器 · AI Gateway Switcher  `v1.1.0`
+# AI 网关切换器 · AI Gateway Switcher  `v1.1.1`
 
 一个 Windows / Linux 桌面小工具，把 **Claude Code** 和 **Codex**（终端 CLI + VS Code 插件）一键切换到指定的中转站 / API 网关，或一键切回官方。零运行时依赖、单文件，配置全部写在本机标准位置，随时可备份、可恢复。
 
