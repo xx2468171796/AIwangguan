@@ -104,7 +104,7 @@ go build -ldflags="-s -w" -o "AI网关切换器.exe" .          # 编译单文�
 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ai-gateway-switcher .
 ```
 
-> 改版本号：改 `versioninfo.json` 里的版本 + `htmlpage.go`/`main.go` 里的版本字样，重新执行上面两步即可。推送 `v*` 标签时 GitHub Actions 会自动测试并发布 Linux amd64/arm64 单文件产物。
+> 改版本号：改 `versioninfo.json` 里的版本 + `htmlpage.go`/`main.go` 里的版本字样，重新执行上面两步即可。Linux 发布需同时提供 amd64/arm64 两个单文件产物。
 > 换图标：替换 `icon.ico` 后重跑 `goversioninfo`。换赞赏码：替换 `reward.png` 后重新 `go build`（已用 `//go:embed` 打进 exe）。
 
 ### 目录结构
