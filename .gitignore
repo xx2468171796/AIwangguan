@@ -9,3 +9,5 @@ Thumbs.db
 # editor/build temp
 *~
 *.exe~
+ai-gateway-switcher*
+dist/

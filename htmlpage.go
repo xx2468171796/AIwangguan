@@ -150,7 +150,7 @@ const htmlPage = `<!doctype html>
 </head>
 <body>
 <div class="topbar"><div class="tb">
-  <div class="brand"><span class="dot"></span> <span data-i18n="brand"></span> <span class="ver">v1.0.0</span></div>
+  <div class="brand"><span class="dot"></span> <span data-i18n="brand"></span> <span class="ver">v1.1.0</span></div>
   <nav class="sec">
     <a href="#setup" data-i18n="nav_setup"></a>
     <a href="#backup" data-i18n="nav_backup"></a>
@@ -402,7 +402,7 @@ function $(id){return document.getElementById(id)}
 function t(k){return (I18N[LANG]&&I18N[LANG][k])||I18N.en[k]||k}
 function applyI18n(){
   document.documentElement.lang=LANG;
-  document.title=t("brand")+" v1.0.0";
+  document.title=t("brand")+" v1.1.0";
   $("lang").textContent=(LANG==="zh")?"EN":"中文";
   document.querySelectorAll("[data-i18n]").forEach(function(e){e.innerHTML=t(e.getAttribute("data-i18n"))});
   document.querySelectorAll("[data-i18n-ph]").forEach(function(e){e.setAttribute("placeholder",t(e.getAttribute("data-i18n-ph")))});

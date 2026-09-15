@@ -1,6 +1,15 @@
-# AI 网关切换器 · AI Gateway Switcher  `v1.0.0`
+# AI 网关切换器 · AI Gateway Switcher  `v1.1.0`
 
-一个 Windows 桌面小工具，把 **Claude Code** 和 **Codex**（终端 CLI + VS Code 插件）一键切换到指定的中转站 / API 网关，或一键切回官方。零安装、零依赖、单文件，配置全部写在本机标准位置，随时可备份、可恢复。
+一个 Windows / Linux 桌面小工具，把 **Claude Code** 和 **Codex**（终端 CLI + VS Code 插件）一键切换到指定的中转站 / API 网关，或一键切回官方。零运行时依赖、单文件，配置全部写在本机标准位置，随时可备份、可恢复。
+
+## Linux 一键安装
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/xx2468171796/AIwangguan/main/install.sh | sh
+ai-gateway-switcher
+```
+
+程序会自动打开只监听 `127.0.0.1` 的配置页。以后在任意终端运行 `ai-gateway-switcher` 即可；支持 x86_64 和 ARM64。若 `~/.local/bin` 不在 `PATH`，安装器会明确提示。
 
 > 面向内部销售 / 同事分发使用：填一把密钥、一个网关地址，点一下就切过去，不用记任何命令。
 
@@ -24,7 +33,7 @@
 | **文件** | `AI网关切换器.exe` |
 | **大小** | 约 7 MB，**单文件** |
 | **依赖** | **无**（纯 Go 编译，内置网页与图片资源，无需装任何运行时） |
-| **平台** | Windows 10 / 11（x64） |
+| **平台** | Windows 10 / 11（x64）、Linux（x86_64 / ARM64） |
 | **用法** | 双击运行 → 自动弹出控制台并打开浏览器配置页 |
 
 > 直接把这个 `.exe` 发给同事即可，双击就能用。首次打开会弹出赞赏码，可随手关闭。
@@ -90,9 +99,12 @@ cd relay-switcher
 go test ./...                                              # 跑测试
 goversioninfo -o resource_windows_amd64.syso versioninfo.json   # 生成图标+版本资源
 go build -ldflags="-s -w" -o "AI网关切换器.exe" .          # 编译单文件 exe
+
+# Linux
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ai-gateway-switcher .
 ```
 
-> 改版本号：改 `versioninfo.json` 里的版本 + `htmlpage.go`/`main.go` 里的 `v1.0.0` 字样，重新执行上面两步即可。
+> 改版本号：改 `versioninfo.json` 里的版本 + `htmlpage.go`/`main.go` 里的版本字样，重新执行上面两步即可。推送 `v*` 标签时 GitHub Actions 会自动测试并发布 Linux amd64/arm64 单文件产物。
 > 换图标：替换 `icon.ico` 后重跑 `goversioninfo`。换赞赏码：替换 `reward.png` 后重新 `go build`（已用 `//go:embed` 打进 exe）。
 
 ### 目录结构

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -21,13 +22,27 @@ const vscodeKey = "claudeCode.environmentVariables"
 
 // candidate VS Code "User" directories (stable, Insiders, VSCodium) that exist.
 func vscodeUserDirs() []string {
-	appdata := os.Getenv("APPDATA")
-	if appdata == "" {
-		return nil
-	}
 	var dirs []string
-	for _, name := range []string{"Code", "Code - Insiders", "VSCodium"} {
-		d := filepath.Join(appdata, name, "User")
+	var candidates []string
+	if appdata := os.Getenv("APPDATA"); appdata != "" {
+		for _, name := range []string{"Code", "Code - Insiders", "VSCodium"} {
+			candidates = append(candidates, filepath.Join(appdata, name, "User"))
+		}
+	} else if runtime.GOOS == "darwin" {
+		base := filepath.Join(homeDir(), "Library", "Application Support")
+		for _, name := range []string{"Code", "Code - Insiders", "VSCodium"} {
+			candidates = append(candidates, filepath.Join(base, name, "User"))
+		}
+	} else {
+		base := os.Getenv("XDG_CONFIG_HOME")
+		if base == "" {
+			base = filepath.Join(homeDir(), ".config")
+		}
+		for _, name := range []string{"Code", "Code - Insiders", "VSCodium"} {
+			candidates = append(candidates, filepath.Join(base, name, "User"))
+		}
+	}
+	for _, d := range candidates {
 		if fi, err := os.Stat(d); err == nil && fi.IsDir() {
 			dirs = append(dirs, d)
 		}

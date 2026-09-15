@@ -1,11 +1,11 @@
 // AI Relay Switcher
-// A tiny zero-dependency Windows tool that points Claude Code and Codex at a
+// A tiny zero-dependency desktop tool that points Claude Code and Codex at a
 // custom relay (base URL + API key) by editing their local config files, and
 // resets them back to the official vendor defaults on demand.
 //
 // Two "sets":
-//   1) Claude Code -> %USERPROFILE%\.claude\settings.json  (env block)
-//   2) Codex       -> %USERPROFILE%\.codex\config.toml      (custom model provider)
+//  1. Claude Code -> %USERPROFILE%\.claude\settings.json  (env block)
+//  2. Codex       -> %USERPROFILE%\.codex\config.toml      (custom model provider)
 //
 // The console window is the control panel (Start / Stop / Restart / Open browser),
 // the actual configuration UI is served in the browser and is fully in English.
@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -44,8 +45,8 @@ var claudeOwnedKeys = []string{
 // ---- Codex constants --------------------------------------------------------
 
 const (
-	codexProviderName = "sub2api"         // [model_providers.sub2api]
-	codexWireAPI      = "responses"       // required since 2026 for Codex custom providers
+	codexProviderName = "sub2api"   // [model_providers.sub2api]
+	codexWireAPI      = "responses" // required since 2026 for Codex custom providers
 	// codexEnvKey is the environment variable older versions of this tool used to
 	// hold the bearer token. The token now lives inline in config.toml (see
 	// applyCodex), because `setx` only affects processes started afterwards --
@@ -60,8 +61,10 @@ func homeDir() string {
 	if h := os.Getenv("RELAY_SWITCHER_HOME"); h != "" { // test override
 		return h
 	}
-	if h := os.Getenv("USERPROFILE"); h != "" {
-		return h
+	if runtime.GOOS == "windows" {
+		if h := os.Getenv("USERPROFILE"); h != "" {
+			return h
+		}
 	}
 	h, _ := os.UserHomeDir()
 	return h
@@ -328,6 +331,9 @@ func resetCodex() error {
 // ============================================================================
 
 func setUserEnv(name, val string) error {
+	if runtime.GOOS != "windows" {
+		return os.Setenv(name, val)
+	}
 	// setx writes to HKCU\Environment and broadcasts WM_SETTINGCHANGE.
 	cmd := exec.Command("setx", name, val)
 	cmd.Stdout, cmd.Stderr = nil, nil
@@ -335,6 +341,9 @@ func setUserEnv(name, val string) error {
 }
 
 func delUserEnv(name string) error {
+	if runtime.GOOS != "windows" {
+		return os.Unsetenv(name)
+	}
 	// remove the value; ignore "not found" errors
 	cmd := exec.Command("reg", "delete", `HKCU\Environment`, "/v", name, "/f")
 	cmd.Stdout, cmd.Stderr = nil, nil
@@ -357,6 +366,9 @@ func currentCodexToken() string {
 // legacyEnvToken reads the persisted user env var via reg query (the process
 // environment may be stale). Only older configurations still use it.
 func legacyEnvToken() string {
+	if runtime.GOOS != "windows" {
+		return os.Getenv(codexEnvKey)
+	}
 	out, err := exec.Command("reg", "query", `HKCU\Environment`, "/v", codexEnvKey).Output()
 	if err != nil {
 		return os.Getenv(codexEnvKey)
@@ -465,7 +477,7 @@ func buildMux() *http.ServeMux {
 			writeAPI(w, false, "Failed: "+err.Error())
 			return
 		}
-		writeAPI(w, true, "Codex is now pointed at your relay. Open a NEW terminal so the API key env var takes effect.")
+		writeAPI(w, true, "Codex is now pointed at your relay. Open a new Codex session to apply.")
 	})
 
 	mux.HandleFunc("/api/codex/reset", func(w http.ResponseWriter, r *http.Request) {
@@ -473,7 +485,7 @@ func buildMux() *http.ServeMux {
 			writeAPI(w, false, "Failed: "+err.Error())
 			return
 		}
-		writeAPI(w, true, "Codex reset to official OpenAI default. Open a NEW terminal to apply.")
+		writeAPI(w, true, "Codex reset to official OpenAI default. Open a new Codex session to apply.")
 	})
 
 	mux.HandleFunc("/api/backup", func(w http.ResponseWriter, r *http.Request) {
@@ -566,7 +578,16 @@ func openBrowser(url string) {
 	if os.Getenv("RELAY_SWITCHER_NOBROWSER") == "1" {
 		return
 	}
-	_ = exec.Command("cmd", "/c", "start", "", url).Start()
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("cmd", "/c", "start", "", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	_ = cmd.Start()
 }
 
 func pickPort() int {
@@ -591,7 +612,7 @@ func banner(s *service) {
 	}
 	fmt.Print("\n")
 	fmt.Println("==================================================")
-	fmt.Println("        AI 网关切换器  v1.0.0  (Claude Code / Codex)")
+	fmt.Println("        AI 网关切换器  v1.1.0  (Claude Code / Codex)")
 	fmt.Println("==================================================")
 	fmt.Printf("  Service : %s\n", state)
 	fmt.Printf("  Address : %s\n", s.url())
