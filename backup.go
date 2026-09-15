@@ -68,8 +68,10 @@ func collectBackup() backupData {
 	for _, p := range vscodeSettingsPaths() {
 		files = append(files, snapshotFile(p))
 	}
+	// Only the legacy env var is snapshotted here -- the token used by current
+	// configurations already lives inside config.toml, which is captured above.
 	ev := backupEnv{Name: codexEnvKey}
-	if v := currentCodexToken(); v != "" {
+	if v := legacyEnvToken(); v != "" {
 		ev.Set = true
 		ev.Value = v
 	}

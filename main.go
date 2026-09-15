@@ -44,9 +44,14 @@ var claudeOwnedKeys = []string{
 // ---- Codex constants --------------------------------------------------------
 
 const (
-	codexProviderName = "sub2api"           // [model_providers.sub2api]
-	codexEnvKey       = "SUB2API_API_KEY"    // env var that holds the bearer token
-	codexWireAPI      = "responses"          // required since 2026 for Codex custom providers
+	codexProviderName = "sub2api"         // [model_providers.sub2api]
+	codexWireAPI      = "responses"       // required since 2026 for Codex custom providers
+	// codexEnvKey is the environment variable older versions of this tool used to
+	// hold the bearer token. The token now lives inline in config.toml (see
+	// applyCodex), because `setx` only affects processes started afterwards --
+	// which forced a full VS Code quit before Codex could see a new key. We keep
+	// the name around solely to clean up leftovers from those older versions.
+	codexEnvKey = "SUB2API_API_KEY"
 )
 
 // ---- paths ------------------------------------------------------------------
@@ -180,6 +185,7 @@ func writeJSON(path string, m map[string]interface{}) error {
 var (
 	reModelProvider = regexp.MustCompile(`(?m)^[ \t]*model_provider[ \t]*=.*\r?\n?`)
 	reBaseURL       = regexp.MustCompile(`base_url[ \t]*=[ \t]*"([^"]*)"`)
+	reAuthHeader    = regexp.MustCompile(`(?m)^[ \t]*Authorization[ \t]*=[ \t]*"Bearer ([^"]*)"`)
 )
 
 func readCodexText() string {
@@ -189,10 +195,14 @@ func readCodexText() string {
 	return ""
 }
 
-// extractProviderBlock returns the text of the [model_providers.sub2api] table,
-// from its header line up to (but not including) the next table header or EOF.
+// extractProviderBlock returns the text of the [model_providers.sub2api] table
+// *including* its sub-tables (e.g. [model_providers.sub2api.http_headers]),
+// from its header line up to (but not including) the next unrelated table
+// header or EOF. Sub-tables must be part of the block so that reset removes the
+// inline credential too instead of leaving an orphaned header behind.
 func extractProviderBlock(text string) string {
 	header := "[model_providers." + codexProviderName + "]"
+	subPrefix := "[model_providers." + codexProviderName + "."
 	lines := strings.Split(text, "\n")
 	start := -1
 	for i, ln := range lines {
@@ -207,10 +217,14 @@ func extractProviderBlock(text string) string {
 	end := len(lines)
 	for i := start + 1; i < len(lines); i++ {
 		t := strings.TrimSpace(lines[i])
-		if strings.HasPrefix(t, "[") {
-			end = i
-			break
+		if !strings.HasPrefix(t, "[") {
+			continue
 		}
+		if strings.HasPrefix(t, subPrefix) { // our own sub-table: keep going
+			continue
+		}
+		end = i
+		break
 	}
 	return strings.Join(lines[start:end], "\n")
 }
@@ -250,6 +264,9 @@ func codexStatus() toolStatus {
 }
 
 func applyCodex(baseURL, token string) error {
+	// tolerate a key pasted together with its scheme, so the header we build
+	// never ends up as "Bearer Bearer sk-..."
+	token = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(token), "Bearer "))
 	if err := ensureDir(codexPath()); err != nil {
 		return err
 	}
@@ -266,19 +283,32 @@ func applyCodex(baseURL, token string) error {
 	if !strings.HasSuffix(text, "\n") && text != "" {
 		text += "\n"
 	}
+	// The bearer token goes into an http_headers sub-table rather than env_key:
+	// config.toml is re-read for every new Codex session, while a user env var
+	// written by setx is only inherited by processes started after it, so a
+	// running VS Code would keep reporting the key as missing until fully quit.
 	block := "" +
 		"\n[model_providers." + codexProviderName + "]\n" +
 		"name = \"Sub2API Relay\"\n" +
 		"base_url = \"" + baseURL + "\"\n" +
 		"wire_api = \"" + codexWireAPI + "\"\n" +
-		"env_key = \"" + codexEnvKey + "\"\n"
+		"\n[model_providers." + codexProviderName + ".http_headers]\n" +
+		"Authorization = \"Bearer " + tomlEscape(token) + "\"\n"
 	text += block
 
 	if err := os.WriteFile(codexPath(), []byte(text), 0o600); err != nil {
 		return err
 	}
-	// 3) persist the bearer token as a user environment variable
-	return setUserEnv(codexEnvKey, token)
+	// 3) drop the env var older versions of this tool used, so a stale key can
+	//    never shadow or contradict the one we just wrote.
+	return delUserEnv(codexEnvKey)
+}
+
+// tomlEscape escapes a value for a TOML basic string.
+func tomlEscape(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `"`, `\"`)
+	return s
 }
 
 func resetCodex() error {
@@ -312,8 +342,21 @@ func delUserEnv(name string) error {
 	return nil
 }
 
+// currentCodexToken reads the bearer token out of the provider block in
+// config.toml, falling back to the environment variable written by older
+// versions of this tool so their state is still displayed correctly.
 func currentCodexToken() string {
-	// read the persisted user env var via reg query (process env may be stale)
+	if block := extractProviderBlock(readCodexText()); block != "" {
+		if mm := reAuthHeader.FindStringSubmatch(block); mm != nil {
+			return mm[1]
+		}
+	}
+	return legacyEnvToken()
+}
+
+// legacyEnvToken reads the persisted user env var via reg query (the process
+// environment may be stale). Only older configurations still use it.
+func legacyEnvToken() string {
 	out, err := exec.Command("reg", "query", `HKCU\Environment`, "/v", codexEnvKey).Output()
 	if err != nil {
 		return os.Getenv(codexEnvKey)

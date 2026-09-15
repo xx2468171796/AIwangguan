@@ -239,7 +239,7 @@ const htmlPage = `<!doctype html>
       <ol>
         <li>在上方 <b>Claude Code</b> / <b>Codex</b> 卡片里，填入你的 <b>API 密钥</b>和<b>中转站地址</b>。</li>
         <li>点 <b>接入中转</b>。工具会把配置写进对应的本机文件。</li>
-        <li>按下表让它生效（终端重开、或完全重启 VS Code）。</li>
+        <li>按下表让它生效。</li>
       </ol>
 
       <h3>四种用法怎么生效</h3>
@@ -247,10 +247,10 @@ const htmlPage = `<!doctype html>
         <tr><th>用法</th><th>写入位置</th><th>如何生效</th></tr>
         <tr><td>终端里的 Claude Code</td><td class="mono">~/.claude/settings.json</td><td>重启 Claude Code</td></tr>
         <tr><td>VS Code 的 Claude 插件</td><td class="mono">VS Code 用户设置 claudeCode.environmentVariables</td><td><b>完全退出并重开 VS Code</b></td></tr>
-        <tr><td>终端里的 Codex</td><td class="mono">~/.codex/config.toml + 环境变量</td><td>新开一个终端窗口</td></tr>
-        <tr><td>VS Code 的 Codex 插件</td><td class="mono">同上（插件与 CLI 共用 config.toml）</td><td><b>完全退出并重开 VS Code</b></td></tr>
+        <tr><td>终端里的 Codex</td><td class="mono">~/.codex/config.toml（含密钥）</td><td>新开一个终端窗口</td></tr>
+        <tr><td>VS Code 的 Codex 插件</td><td class="mono">同上（插件与 CLI 共用 config.toml）</td><td>新开一个 Codex 会话</td></tr>
       </table>
-      <div class="tip warn">VS Code 里必须是<b>完全退出（Quit）再重开</b>，而不是 Reload Window——插件只在启动时读取一次配置和环境变量。</div>
+      <div class="tip warn"><b>Claude 插件</b>走的是 VS Code 环境变量，必须<b>完全退出（Quit）再重开</b>，Reload Window 不够——环境变量只在进程启动时继承一次。<b>Codex 不受此限</b>：密钥直接写在 config.toml 里，每开一个新会话都会重读。</div>
 
       <h3>密钥和中转站地址从哪来</h3>
       <p>由你的管理员在网关后台为你分配。通常是一把 <code>sk-</code> 开头的密钥，加一个地址：</p>
@@ -260,18 +260,19 @@ const htmlPage = `<!doctype html>
       </ul>
 
       <h3>备份与恢复</h3>
-      <p>切换前想保个底，点 <b>立即备份到桌面</b>：工具会把当前所有相关配置（Claude、Codex、VS Code 设置、密钥环境变量）打包成一个文件存到你的<b>桌面</b>。默认<b>不会</b>自动备份，全凭你手动点。</p>
+      <p>切换前想保个底，点 <b>立即备份到桌面</b>：工具会把当前所有相关配置（Claude、Codex、VS Code 设置、密钥）打包成一个文件存到你的<b>桌面</b>。默认<b>不会</b>自动备份，全凭你手动点。</p>
       <p>要还原时，在<b>恢复</b>下拉里选一个备份，点 <b>恢复所选备份</b>，即可把本机配置一字不差地还原到那个时间点。若勾选“应用前自动备份”，则每次点接入中转前会先自动存一份。</p>
 
       <h3>切回官方 / 停用中转</h3>
-      <p>点对应卡片的 <b>恢复默认</b>：Claude 回到 Anthropic 官方、Codex 回到 OpenAI 官方，并清除写入的 CLI 配置、VS Code 设置和环境变量。同样需要重启终端 / VS Code。</p>
+      <p>点对应卡片的 <b>恢复默认</b>：Claude 回到 Anthropic 官方、Codex 回到 OpenAI 官方，并清除写入的 CLI 配置、VS Code 设置、内联密钥和历史遗留的环境变量。Codex 的官方登录态（<span class="mono">~/.codex/auth.json</span>）不会被动，切回去即可继续用。Claude 需重启终端 / 完全重启 VS Code；Codex 新开会话即可。</p>
 
       <h3>常见问题</h3>
       <h4>切了之后不出货 / 报错</h4>
       <ul>
         <li><b>模型不存在（404）</b>：网关的上游账号只服务当代模型，客户端默认即用当代模型，一般无需手动指定旧型号。</li>
         <li><b>Codex 报 model 404</b>：网关侧需要有对应的上游账号；若只配了 Claude 上游，Codex 暂时不出货，属正常。</li>
-        <li><b>VS Code 里没生效</b>：确认是<b>完全退出</b>后重开，不是 Reload Window；Codex 插件登录界面请选 <b>Use API Key</b> 一侧，不要走账号登录。</li>
+        <li><b>Claude 插件在 VS Code 里没生效</b>：确认是<b>完全退出</b>后重开，不是 Reload Window。</li>
+        <li><b>Codex 报 Missing environment variable</b>：这是本工具旧版本留下的配置（当时密钥走环境变量，必须完全退出 VS Code 才生效）。重新点一次 <b>接入中转</b> 即可改成内联密钥，之后新开会话就行。</li>
       </ul>
       <h4>服务与端口</h4>
       <p>本页由本机小程序在 <code>127.0.0.1</code> 提供，只监听本地、不对外。控制台窗口可启动 / 停止 / 重启 / 打开本页。</p>
@@ -360,8 +361,8 @@ var I18N={
   need:"请把 API 密钥和中转站地址都填上。",reqfail:"请求失败。",
   claude_apply:"Claude Code 已接入中转，请重启 Claude Code 生效。",
   claude_reset:"Claude Code 已恢复 Anthropic 官方，请重启 Claude Code 生效。",
-  codex_apply:"Codex 已接入中转。终端请新开窗口；VS Code 的 Codex 插件请完全重启 VS Code 生效。",
-  codex_reset:"Codex 已恢复 OpenAI 官方，请新开终端 / 重启 VS Code 生效。",
+  codex_apply:"Codex 已接入中转，密钥已写入 config.toml。新开一个 Codex 会话即可生效，无需重启 VS Code。",
+  codex_reset:"Codex 已恢复 OpenAI 官方（官方登录态未改动）。新开一个 Codex 会话即可生效。",
   vscode_ok:"VS Code 的 Claude 插件也已配置，请完全重启 VS Code。",
   vscode_none:"（未检测到 VS Code，已跳过插件配置。）",vscode_err:"⚠ VS Code 插件写入失败：",
   tip_title:"赞赏支持",tip_sub:"觉得好用的话，扫码请作者喝杯咖啡 ☕",tip_close:"关闭",

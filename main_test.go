@@ -70,7 +70,6 @@ func TestCodexTOML_SurgicalEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// NOTE: applyCodex also sets a user env var via setx; we clean it in reset.
 	if err := applyCodex("https://relay.test/v1", "sk-codexkey0123456789"); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +80,9 @@ func TestCodexTOML_SurgicalEdit(t *testing.T) {
 		"[model_providers.sub2api]",
 		"base_url = \"https://relay.test/v1\"",
 		"wire_api = \"responses\"",
-		"env_key = \"SUB2API_API_KEY\"",
+		// the token is inline, so a running VS Code picks it up without a restart
+		"[model_providers.sub2api.http_headers]",
+		"Authorization = \"Bearer sk-codexkey0123456789\"",
 		// preserved:
 		"[mcp_servers.browser]", "approval_policy = \"never\"", "trust_level = \"trusted\"",
 	} {
@@ -89,9 +90,15 @@ func TestCodexTOML_SurgicalEdit(t *testing.T) {
 			t.Errorf("codex apply missing/broke %q\n---\n%s", must, s)
 		}
 	}
+	if strings.Contains(s, "env_key") {
+		t.Errorf("codex apply still points at an env var:\n%s", s)
+	}
 	st := codexStatus()
 	if !st.Active || st.BaseURL != "https://relay.test/v1" {
 		t.Fatalf("codex status not active: %+v", st)
+	}
+	if got := currentCodexToken(); got != "sk-codexkey0123456789" {
+		t.Errorf("currentCodexToken = %q, want the inline token", got)
 	}
 
 	// idempotency: applying again must not duplicate the provider block
@@ -108,6 +115,21 @@ func TestCodexTOML_SurgicalEdit(t *testing.T) {
 	}
 	if !strings.Contains(s, "base_url = \"https://relay2.test/v1\"") {
 		t.Errorf("re-apply did not update base_url:\n%s", s)
+	}
+	if strings.Count(s, "[model_providers.sub2api.http_headers]") != 1 {
+		t.Errorf("duplicate http_headers sub-table after re-apply:\n%s", s)
+	}
+	if !strings.Contains(s, "Authorization = \"Bearer sk-again\"") {
+		t.Errorf("re-apply did not update the token:\n%s", s)
+	}
+
+	// a key pasted together with its scheme must not double the prefix
+	if err := applyCodex("https://relay2.test/v1", "Bearer sk-pasted"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(codexPath())
+	if s = string(b); !strings.Contains(s, "Authorization = \"Bearer sk-pasted\"") {
+		t.Errorf("Bearer prefix not normalized:\n%s", s)
 	}
 
 	// reset removes our stuff, keeps everything else

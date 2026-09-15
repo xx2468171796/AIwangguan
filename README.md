@@ -52,10 +52,11 @@
 |---|---|---|
 | 终端里的 Claude Code | `~/.claude/settings.json` 的 `env` | 重启 Claude Code |
 | VS Code 的 Claude 插件 | VS Code 用户设置 `claudeCode.environmentVariables` | **完全退出并重开 VS Code** |
-| 终端里的 Codex | `~/.codex/config.toml` + 用户环境变量 | 新开一个终端窗口 |
-| VS Code 的 Codex 插件 | 同上（插件与 CLI 共用 `config.toml`） | **完全退出并重开 VS Code**；登录选 **Use API Key** |
+| 终端里的 Codex | `~/.codex/config.toml`（密钥内联其中） | 新开一个终端窗口 |
+| VS Code 的 Codex 插件 | 同上（插件与 CLI 共用 `config.toml`） | 新开一个 Codex 会话 |
 
-> ⚠️ VS Code 必须是 **完全退出（Quit）再重开**，不是 Reload Window——插件只在启动时读取一次配置与环境变量。
+> ⚠️ **Claude 插件**走 VS Code 环境变量，必须 **完全退出（Quit）再重开**，不是 Reload Window——环境变量只在进程启动时继承一次。
+> **Codex 不受此限**：密钥直接写在 `config.toml` 里，每开一个新会话都会重读。
 
 ---
 
@@ -70,7 +71,8 @@
 ## ❓ 常见问题
 
 - **切了不出货 / 报模型 404**：网关上游只服务当代模型，客户端默认即用当代模型，别手动指定旧型号；Codex 需要网关侧有对应的 OpenAI/ChatGPT 上游账号才出货。
-- **VS Code 里没生效**：确认是**完全退出**后重开（不是 Reload Window）；Codex 插件选 **Use API Key**，不要走账号登录。
+- **Claude 插件在 VS Code 里没生效**：确认是**完全退出**后重开（不是 Reload Window）。
+- **Codex 报 `Missing environment variable: SUB2API_API_KEY`**：旧版本写的配置（当时密钥走环境变量，`setx` 只对之后启动的进程生效，所以必须完全退出 VS Code）。重新点一次 **接入中转**，会改写成内联密钥，之后新开会话即可。
 - **端口**：默认 `127.0.0.1:8765`，被占用会自动顺延到 8766–8795，只监听本机。
 - **安全**：密钥只写入本机配置与桌面备份，不上传任何服务器；备份文件含明文密钥，请妥善保管。
 
